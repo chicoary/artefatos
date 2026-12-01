@@ -1,0 +1,53 @@
+Miolo embaralhado
+
+O código da página (HTML, CSS e JavaScript de index.html) está sob a licença MIT,
+reproduzida abaixo. O dicionário embutido em index.html (o bloco de dados
+comprimidos) é derivado de duas obras e segue as licenças delas; ver
+"Dicionário" no fim deste arquivo.
+
+----------------------------------------------------------------------------
+MIT License
+
+Copyright (c) 2026 Francisco Ary Martins
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+----------------------------------------------------------------------------
+Dicionário
+
+A lista de palavras embutida foi montada assim, nesta ordem:
+
+1. Palavras da lista de frequência pt_br_full (legendas, OpenSubtitles 2018)
+   com pelo menos duas ocorrências e aceitas pelo VERO, da mais para a menos
+   frequente.
+2. As demais palavras alfabéticas da lista pt_br_50k.
+3. As formas-base (entradas do .dic) do VERO.
+
+Fontes:
+
+- FrequencyWords, de Hermit Dave — https://github.com/hermitdave/FrequencyWords
+  Conteúdo sob Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0):
+  https://creativecommons.org/licenses/by-sa/4.0/
+
+- VERO, Verificador Ortográfico do LibreOffice para o português do Brasil,
+  de Raimundo Santos Moura e equipe — https://pt-br.libreoffice.org/projetos/vero/
+  Distribuído sob a GNU LGPL versão 3 e a Mozilla Public License, na versão
+  empacotada como dictionary-pt 4.0.0 (npm).
+
+A lista derivada é distribuída sob as mesmas licenças de origem.
