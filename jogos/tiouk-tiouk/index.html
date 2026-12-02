@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tiouk-Tiouk — o jogo africano que é Nim disfarçado</title>
+<meta name="description" content="Jogue Tiouk-Tiouk (Jogo de Northcott) contra o computador em cinco níveis, ou com um amigo. Quem começa perde, se o outro souber a conta.">
+<link rel="canonical" href="https://chicoary.github.io/artefatos/jogos/tiouk-tiouk/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Tiouk-Tiouk — o jogo africano que é Nim disfarçado">
+<meta property="og:description" content="Jogue contra o computador em cinco níveis, ou com um amigo. Quem começa perde, se o outro souber a conta.">
+<meta property="og:url" content="https://chicoary.github.io/artefatos/jogos/tiouk-tiouk/">
+<meta property="og:image" content="https://chicoary.github.io/artefatos/jogos/tiouk-tiouk/thumb.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Tiouk-Tiouk — o jogo africano que é Nim disfarçado">
+<meta name="twitter:description" content="Jogue contra o computador em cinco níveis, ou com um amigo. Quem começa perde, se o outro souber a conta.">
+<meta name="twitter:image" content="https://chicoary.github.io/artefatos/jogos/tiouk-tiouk/thumb.png">
+<style>
+  :root{
+    --bg: #17181a;
+    --panel: #1f2123;
+    --panel-edge: #2c2f32;
+    --dark-cell: #2b2d30;
+    --light-cell: #34373a;
+    --gold: #c9a15a;
+    --gold-dim: #7a6438;
+    --bone: #ece6d8;
+    --bone-shadow: #b8b09a;
+    --clay: #7a3f34;
+    --clay-shadow: #4d2620;
+    --text: #e9e6df;
+    --muted: #8a8d91;
+    --ok: #6f9c76;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    padding:32px 16px 60px;
+  }
+  .wrap{ width:100%; max-width:620px; }
+  header{ text-align:center; margin-bottom:22px; }
+  h1{
+    font-family:Georgia,"Iowan Old Style","Palatino Linotype",serif;
+    font-weight:600;
+    font-size:2.1rem;
+    letter-spacing:0.01em;
+    margin:0 0 4px;
+    color:var(--bone);
+  }
+  .subtitle{
+    color:var(--muted);
+    font-size:0.92rem;
+    margin:0;
+  }
+  .controls{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    margin:20px 0 6px;
+    flex-wrap:wrap;
+  }
+  .size-group{
+    display:inline-flex;
+    background:var(--panel);
+    border:1px solid var(--panel-edge);
+    border-radius:8px;
+    overflow:hidden;
+  }
+  .size-group button{
+    border:none;
+    background:transparent;
+    color:var(--muted);
+    padding:7px 14px;
+    font-size:0.85rem;
+    cursor:pointer;
+    font-family:inherit;
+  }
+  .size-group button.active{
+    background:var(--gold-dim);
+    color:var(--text);
+  }
+  .size-group button:hover:not(.active){ color:var(--text); }
+  .new-game{
+    border:1px solid var(--panel-edge);
+    background:var(--panel);
+    color:var(--text);
+    padding:7px 16px;
+    border-radius:8px;
+    font-size:0.85rem;
+    cursor:pointer;
+    font-family:inherit;
+  }
+  .new-game:hover{ border-color:var(--gold-dim); }
+
+  .status{
+    text-align:center;
+    margin:18px 0 20px;
+    min-height:28px;
+    font-size:0.98rem;
+  }
+  .status .dot{
+    display:inline-block;
+    width:11px;height:11px;
+    border-radius:50%;
+    margin-right:7px;
+    vertical-align:middle;
+    box-shadow: inset 0 -2px 2px rgba(0,0,0,0.25);
+  }
+  .dot.light{ background:var(--bone); }
+  .dot.dark{ background:var(--clay); }
+  .status.winner{ color:var(--gold); font-weight:600; }
+
+  .board{
+    background:var(--panel);
+    border:1px solid var(--panel-edge);
+    border-radius:12px;
+    padding:18px;
+  }
+  .row{
+    position:relative;
+    display:flex;
+    align-items:center;
+    margin:0;
+  }
+  .track{
+    position:absolute;
+    top:50%;
+    height:1px;
+    border-top:2px dashed var(--gold-dim);
+    transform:translateY(-50%);
+    pointer-events:none;
+    transition:left .15s ease, width .15s ease, opacity .15s ease;
+  }
+  .track.locked{ border-top-color: transparent; }
+  .gap-label{
+    position:absolute;
+    top:50%;
+    transform:translate(-50%,-50%);
+    font-size:0.68rem;
+    color:var(--gold);
+    background:var(--panel);
+    padding:0 4px;
+    pointer-events:none;
+    font-variant-numeric:tabular-nums;
+  }
+  .lock-glyph{
+    position:absolute;
+    top:50%;
+    transform:translate(-50%,-50%);
+    font-size:0.75rem;
+    color:var(--muted);
+    pointer-events:none;
+  }
+  .cell{
+    position:relative;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-shrink:0;
+  }
+  .piece{
+    border-radius:50%;
+    width:64%;
+    height:64%;
+    cursor:default;
+  }
+  .piece.light{
+    background: radial-gradient(circle at 32% 28%, #fbf8f1, var(--bone) 55%, var(--bone-shadow) 100%);
+    box-shadow: 0 2px 3px rgba(0,0,0,0.4);
+  }
+  .piece.dark{
+    background: radial-gradient(circle at 32% 28%, #9a5c4d, var(--clay) 55%, var(--clay-shadow) 100%);
+    box-shadow: 0 2px 3px rgba(0,0,0,0.5);
+  }
+  .piece.selectable{ cursor:pointer; }
+  .piece.selected{
+    outline:2px solid var(--gold);
+    outline-offset:2px;
+  }
+  .cell.valid-dest::after{
+    content:"";
+    position:absolute;
+    width:26%;
+    height:26%;
+    border-radius:50%;
+    background:var(--gold);
+    opacity:0.55;
+  }
+  .cell.clickable{ cursor:pointer; }
+
+  details{
+    margin-top:26px;
+    color:var(--muted);
+    font-size:0.86rem;
+    line-height:1.55;
+  }
+  summary{
+    cursor:pointer;
+    color:var(--text);
+    font-size:0.88rem;
+    margin-bottom:8px;
+  }
+  details p{ margin:6px 0; }
+  footer{
+    text-align:center;
+    margin-top:26px;
+    color:var(--muted);
+    font-size:0.75rem;
+    line-height:1.7;
+  }
+  footer a{ color:var(--gold); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Tiouk-Tiouk</h1>
+    <p class="subtitle">também conhecido como Jogo de Northcott — parente disfarçado do Nim</p>
+  </header>
+
+  <div class="controls">
+    <div class="size-group" id="modeGroup">
+      <button data-mode="pvp" class="active">2 jogadores</button>
+      <button data-mode="pvc">vs Computador</button>
+    </div>
+    <div class="size-group" id="sizeGroup">
+      <button data-n="6">6×6</button>
+      <button data-n="8">8×8</button>
+      <button data-n="10">10×10</button>
+      <button data-n="12">12×12</button>
+    </div>
+    <button class="new-game" id="newGame">Novo jogo</button>
+  </div>
+
+  <div class="controls" id="difficultyRow" style="display:none;">
+    <div class="size-group" id="difficultyGroup">
+      <button data-level="random" class="active">Aleatório</button>
+      <button data-level="easy">Fácil</button>
+      <button data-level="medium">Médio</button>
+      <button data-level="almost">Quase perfeito</button>
+      <button data-level="perfect">Perfeito</button>
+    </div>
+  </div>
+
+  <div class="status" id="status"></div>
+
+  <div class="board" id="board"></div>
+
+  <details>
+    <summary>Como jogar</summary>
+    <p>Cada linha tem uma peça clara e uma peça escura. Na sua vez, mova uma peça da sua cor, para a esquerda ou para a direita, quantas casas quiser dentro da mesma linha — sem pular a peça adversária.</p>
+    <p>Quando as duas peças de uma linha ficam lado a lado, aquela linha trava e não pode mais ser jogada.</p>
+    <p>Vence quem fizer o último lance possível — ou seja, perde quem não tiver mais nenhum movimento quando chegar a sua vez.</p>
+    <p>O número junto à linha pontilhada mostra quantas casas vazias restam ali — essa é a "pilha" de Nim daquela linha.</p>
+  </details>
+
+  <footer>
+    Toque numa peça da cor que estiver jogando e depois numa casa de destino na mesma linha.
+    <br>
+    <a href="https://publish.obsidian.md/chicoary/jogos/tiouk-tiouk-historia-e-estrategia" target="_blank" rel="noopener">A história do jogo e a estratégia</a>
+    · código sob licença MIT, em
+    <a href="https://github.com/chicoary/artefatos/tree/main/jogos/tiouk-tiouk" target="_blank" rel="noopener">chicoary/artefatos</a>
+  </footer>
+</div>
+
+<script>
+(function(){
+  const boardEl = document.getElementById('board');
+  const statusEl = document.getElementById('status');
+  const sizeGroup = document.getElementById('sizeGroup');
+  const modeGroup = document.getElementById('modeGroup');
+  const difficultyRow = document.getElementById('difficultyRow');
+  const difficultyGroup = document.getElementById('difficultyGroup');
+  const newGameBtn = document.getElementById('newGame');
+
+  let state = null;
+  let mode = 'pvp'; // 'pvp' or 'pvc' (computador joga sempre com as escuras)
+  let level = 'random'; // 'random' | 'easy' | 'medium' | 'perfect'
+
+  function initGame(n){
+    const rows = [];
+    for(let i=0;i<n;i++){ rows.push({light:0, dark:n-1}); }
+    state = { n, rows, turn:'light', selected:null, winner:null, randomMoveUsed:false };
+  }
+
+  function isLocked(row){ return row.dark - row.light <= 1; }
+  function allLocked(){ return state.rows.every(isLocked); }
+
+  function isValidDest(row, col, color){
+    if(color==='light'){ return col>=0 && col < row.dark && col!==row.light; }
+    return col > row.light && col <= state.n-1 && col!==row.dark;
+  }
+
+  function applyMove(rIdx, color, col){
+    const row = state.rows[rIdx];
+    row[color] = col;
+    state.selected = null;
+    if(allLocked()){
+      state.winner = color;
+    } else {
+      state.turn = color==='light' ? 'dark' : 'light';
+    }
+  }
+
+  function handleCellClick(rIdx, col){
+    if(state.winner) return;
+    if(mode==='pvc' && state.turn==='dark') return; // vez do computador, humano não mexe nas escuras
+    const row = state.rows[rIdx];
+    const sel = state.selected;
+
+    if(sel && sel.row===rIdx && isValidDest(row, col, sel.color)){
+      applyMove(rIdx, sel.color, col);
+      render();
+      maybeTriggerComputer();
+      return;
+    }
+
+    const isLightPiece = col===row.light;
+    const isDarkPiece = col===row.dark;
+    const clickingOwnPiece = (isLightPiece && state.turn==='light') || (isDarkPiece && state.turn==='dark');
+
+    if(clickingOwnPiece && !isLocked(row)){
+      state.selected = { row: rIdx, color: state.turn };
+    } else {
+      state.selected = null;
+    }
+    render();
+  }
+
+  function getLegalDarkMoves(){
+    const options = [];
+    state.rows.forEach((row, rIdx) => {
+      if(isLocked(row)) return;
+      for(let c=row.light+1; c<=state.n-1; c++){
+        if(c===row.dark) continue;
+        options.push({ row: rIdx, col: c });
+      }
+    });
+    return options;
+  }
+
+  function pickRandomMove(){
+    const options = getLegalDarkMoves();
+    if(options.length===0) return null;
+    return options[Math.floor(Math.random()*options.length)];
+  }
+
+  // Estratégia perfeita de Nim: soma XOR dos "gaps" (pilhas) abertos.
+  // Se o nim-sum já é zero, não existe lance que force vitória (posição perdedora).
+  // Caso contrário, existe pelo menos uma linha onde reduzir o gap zera o nim-sum de novo.
+  function pickOptimalMove(){
+    let nimsum = 0;
+    state.rows.forEach(row => { if(!isLocked(row)) nimsum ^= (row.dark - row.light - 1); });
+    if(nimsum === 0) return null;
+
+    const candidates = [];
+    state.rows.forEach((row, rIdx) => {
+      if(isLocked(row)) return;
+      const gap = row.dark - row.light - 1;
+      const target = gap ^ nimsum;
+      if(target < gap){
+        candidates.push({ row: rIdx, col: row.light + 1 + target });
+      }
+    });
+    if(candidates.length===0) return null;
+    return candidates[Math.floor(Math.random()*candidates.length)];
+  }
+
+  function computerMove(){
+    const roll = Math.random();
+    let useOptimal = false;
+
+    if(level==='perfect'){
+      useOptimal = true;
+    } else if(level==='almost'){
+      // joga ótimo sempre, exceto por um único lance aleatório sorteado
+      // em algum momento da partida (uma vez só, chance a cada turno até acontecer)
+      if(!state.randomMoveUsed && roll < 0.3){
+        useOptimal = false;
+        state.randomMoveUsed = true;
+      } else {
+        useOptimal = true;
+      }
+    } else if(level==='medium'){
+      useOptimal = roll < 0.65;
+    } else if(level==='easy'){
+      useOptimal = roll < 0.25;
+    }
+    // 'random' nunca usa a jogada ótima
+
+    let move = useOptimal ? pickOptimalMove() : null;
+    if(!move) move = pickRandomMove();
+    if(!move) return;
+
+    applyMove(move.row, 'dark', move.col);
+    render();
+  }
+
+  function maybeTriggerComputer(){
+    if(mode!=='pvc' || state.winner || state.turn!=='dark') return;
+    statusEl.innerHTML = `<span class="dot dark"></span>Computador pensando…`;
+    setTimeout(computerMove, 500);
+  }
+
+  function render(){
+    const n = state.n;
+    // largura disponível: o contêiner menos o preenchimento do tabuleiro (2×18px) e a borda
+    const avail = (boardEl.parentElement.clientWidth || 560) - 40;
+    const cellSize = Math.max(16, Math.min(56, Math.floor(avail / n)));
+    boardEl.innerHTML = '';
+    boardEl.style.display = 'flex';
+    boardEl.style.flexDirection = 'column';
+    boardEl.style.gap = '2px';
+
+    state.rows.forEach((row, rIdx) => {
+      const rowEl = document.createElement('div');
+      rowEl.className = 'row';
+      rowEl.style.height = cellSize + 'px';
+
+      const locked = isLocked(row);
+      const gap = row.dark - row.light - 1;
+
+      if(!locked && gap > 0){
+        const track = document.createElement('div');
+        track.className = 'track';
+        track.style.left = ((row.light+1) * cellSize) + 'px';
+        track.style.width = (gap * cellSize) + 'px';
+        rowEl.appendChild(track);
+
+        const label = document.createElement('div');
+        label.className = 'gap-label';
+        label.style.left = ((row.light+1)*cellSize + (gap*cellSize)/2) + 'px';
+        label.textContent = gap;
+        rowEl.appendChild(label);
+      } else if(locked){
+        const lock = document.createElement('div');
+        lock.className = 'lock-glyph';
+        lock.style.left = ((row.light + 0.5) * cellSize + cellSize/2) + 'px';
+        lock.textContent = '×';
+        rowEl.appendChild(lock);
+      }
+
+      for(let c=0;c<n;c++){
+        const cellEl = document.createElement('div');
+        cellEl.className = 'cell';
+        cellEl.style.width = cellSize + 'px';
+        cellEl.style.height = cellSize + 'px';
+        cellEl.style.background = (rIdx + c) % 2 === 0 ? 'var(--dark-cell)' : 'var(--light-cell)';
+
+        const sel = state.selected;
+        const isSelDest = sel && sel.row===rIdx && isValidDest(row, c, sel.color);
+        if(isSelDest){
+          cellEl.classList.add('valid-dest','clickable');
+        }
+
+        if(c===row.light || c===row.dark){
+          const color = c===row.light ? 'light' : 'dark';
+          const piece = document.createElement('div');
+          piece.className = 'piece ' + color;
+          const humanTurn = !(mode==='pvc' && color==='dark');
+          const canSelect = !state.winner && !locked && state.turn===color && humanTurn;
+          if(canSelect) piece.classList.add('selectable');
+          if(sel && sel.row===rIdx && sel.color===color) piece.classList.add('selected');
+          cellEl.appendChild(piece);
+          cellEl.classList.add('clickable');
+        }
+
+        cellEl.addEventListener('click', () => handleCellClick(rIdx, c));
+        rowEl.appendChild(cellEl);
+      }
+
+      boardEl.appendChild(rowEl);
+    });
+
+    renderStatus();
+  }
+
+  function renderStatus(){
+    if(state.winner){
+      const label = state.winner==='light' ? 'Claras' : 'Escuras';
+      statusEl.className = 'status winner';
+      statusEl.innerHTML = `<span class="dot ${state.winner}"></span>${label} vencem — foi o último lance possível.`;
+      return;
+    }
+    const label = state.turn==='light' ? 'Claras' : 'Escuras';
+    statusEl.className = 'status';
+    statusEl.innerHTML = `<span class="dot ${state.turn}"></span>Vez das ${label.toLowerCase()}`;
+  }
+
+  window.addEventListener('resize', () => { if(state) render(); });
+
+  sizeGroup.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-n]');
+    if(!btn) return;
+    [...sizeGroup.children].forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    initGame(parseInt(btn.dataset.n, 10));
+    render();
+  });
+
+  modeGroup.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-mode]');
+    if(!btn) return;
+    [...modeGroup.children].forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    mode = btn.dataset.mode;
+    difficultyRow.style.display = mode==='pvc' ? 'flex' : 'none';
+    initGame(state.n);
+    render();
+  });
+
+  difficultyGroup.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-level]');
+    if(!btn) return;
+    [...difficultyGroup.children].forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    level = btn.dataset.level;
+  });
+
+  newGameBtn.addEventListener('click', () => {
+    initGame(state.n);
+    render();
+  });
+
+  // default start
+  sizeGroup.children[1].classList.add('active'); // 8x8
+  initGame(8);
+  render();
+})();
+</script>
+</body>
+</html>
