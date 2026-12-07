@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Soma máxima animada</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: um explicador de algoritmos, preciso e calmo
+   IDEA diagrama de metrô: cada algoritmo uma linha, a sequência uma fileira de estações
+   PICTURE a sequência em barras, com o trecho examinado (azul) e o melhor achado (verde)
+   COLOUR branco, vermelho nos negativos, azul trecho atual, verde melhor, âmbar faixa da recursão
+   TYPE Figtree 800 + Figtree
+   LAYOUT título e entrada no topo, abas, barras grandes, controles; estado + descrição; prefixos; comparação */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111418,#eef0f3);--mut:light-dark(#5b6069,#9aa1ab);--line:light-dark(#e3e5e8,#262b33);--panel:light-dark(#f5f6f8,#151a21);--red:#e6261f;--blue:light-dark(#0a5cff,#4d8bff);--green:#00a05a;--amber:#ffb400}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,36px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+h2{font-weight:800;font-size:22px;line-height:1.2;margin:0 0 8px}
+button,input{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--mut)}.btn:focus-visible,input:focus-visible,.tab:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px 40px;align-items:end}
+.lead{margin:0;color:var(--mut);max-width:60ch}
+.inp{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.inp input[type=text]{flex:1 1 260px;min-height:44px;padding:0 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
+.inp input[type=number]{width:5.2em;min-height:44px;padding:0 8px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
+.err{color:var(--red);font-size:14px;min-height:1.4em;margin:4px 0 0}
+.small{font-size:13px;color:var(--mut)}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="band" style="padding-bottom:8px"><div class="wrap top">
+ <div><h1>Soma máxima de um trecho contíguo</h1>
+ <p class="lead">Seis maneiras de achar o trecho de números consecutivos com a maior soma, animadas passo a passo sobre a mesma sequência.</p></div>
+ <div>
+  <div class="inp">
+   <label for="seq" class="small" style="flex-basis:100%">Sequência de inteiros (separados por vírgula ou espaço)</label>
+   <input id="seq" type="text" inputmode="text" spellcheck="false">
+   <button class="btn pri" id="use">Usar</button>
+  </div>
+  <div class="inp" style="margin-top:8px">
+   <button class="btn" id="rnd">Aleatória</button>
+   <label for="nlen" class="small">com</label><input id="nlen" type="number" min="2" max="40" value="12"><span class="small">números</span>
+   <button class="btn" id="fail">Sequência em que máx − mín falha</button>
+  </div>
+  <p class="err" id="err"></p>
+ </div>
+</div></header>
+
+<style>
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.tab{flex:none;min-height:52px;padding:6px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);cursor:pointer;text-align:left;line-height:1.2}
+.tab b{display:block;font-weight:800;font-size:15px}.tab span{font-size:13px;color:var(--mut)}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.tab[aria-selected=true] span{color:inherit;opacity:.75}
+.fig{position:relative}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+#fb{height:clamp(260px,42vh,400px);margin-top:10px}#fp{height:230px}
+svg text{font:13px Figtree,system-ui,sans-serif;fill:var(--mut);text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.sc{fill:color-mix(in srgb,var(--amber) 22%,transparent)}
+.cu{fill:color-mix(in srgb,var(--blue) 12%,transparent);stroke:var(--blue);stroke-width:1.5}
+.b{transition:opacity .15s}.b.pos{fill:var(--ink);opacity:.22}.b.neg{fill:var(--red);opacity:.3}
+.b.on{opacity:1}.b.pos.on{fill:var(--blue)}.b.win{opacity:1}.b.pos.win{fill:var(--green)}
+.ax{stroke:var(--mut);stroke-width:1}.br{fill:none;stroke:var(--green);stroke-width:3;stroke-linecap:round}
+.mk{fill:var(--blue)}.bl{fill:var(--green)!important;font-weight:800}
+.c2{fill:none;stroke:var(--red);stroke-width:1.5;stroke-dasharray:5 4}.wr{stroke:var(--red)}.wl{fill:var(--red)!important}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.ctl input[type=range]{accent-color:var(--blue);height:44px}
+#scrub{flex:1 1 200px}#spd{width:120px}
+.cnt{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px;color:var(--mut)}
+</style>
+<main class="band" style="padding-top:8px"><div class="wrap">
+ <div class="tabs" role="tablist" id="tabs"></div>
+ <div class="fig" id="fb"><svg id="bars" role="img" aria-label="Sequência em barras com o trecho examinado"></svg></div>
+ <div class="ctl">
+  <button class="btn" id="b0">Início</button>
+  <button class="btn" id="bp">Voltar</button>
+  <button class="btn pri" id="bg" style="min-width:96px">Tocar</button>
+  <button class="btn" id="bn">Avançar</button>
+  <button class="btn" id="be">Fim</button>
+  <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Passo">
+  <label for="spd" class="small">Velocidade</label><input type="range" id="spd" min="1" max="10" value="5">
+  <span class="cnt" id="cnt"></span>
+ </div>
+ <p class="small" style="margin:6px 0 0">Teclado: setas avançam e voltam, espaço toca e pausa. Índices começam em 1, como no Pharo.</p>
+</div></main>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px}
+.pan{background:var(--panel);border-radius:14px;padding:18px 20px}
+#msg{font-size:17px;margin:0 0 12px;min-height:3.1em}
+.vars{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5em,1fr));gap:8px}
+.var{background:var(--bg);border-radius:10px;padding:6px 10px}.var span{display:block;font-size:13px;color:var(--mut)}.var b{font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#desc p{margin:0 0 10px}
+@media(max-width:720px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap two">
+ <div class="pan"><h2>Estado</h2><p id="msg"></p><div class="vars" id="vars"></div></div>
+ <div class="pan" id="desc"></div>
+</div></section>
+
+<style>
+.pl{fill:none;stroke:var(--ink);stroke-width:2;opacity:.55}.pd{fill:var(--ink);opacity:.45}
+.mu{fill:var(--blue)}.mg{fill:none;stroke:var(--green);stroke-width:3}.ma{fill:var(--amber)}
+.df{fill:none;stroke:var(--blue);stroke-width:2;stroke-dasharray:5 4}.df2{stroke:var(--red)}.mr{fill:var(--red)}.mw{stroke:var(--red);stroke-width:2}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+ <h2>As mesmas contas vistas pelas somas prefixas</h2>
+ <p class="lead" style="margin-bottom:8px">Cada ponto é P[j], a soma dos j primeiros números, alinhado à fronteira entre as barras acima. A soma de um trecho é a diferença entre dois pontos: o tracejado azul mostra a do trecho examinado, os anéis verdes marcam o melhor até agora e os pontos âmbar o máximo e o mínimo globais da versão ingênua.</p>
+ <div class="fig" id="fp"><svg id="pre" role="img" aria-label="Gráfico das somas prefixas"></svg></div>
+</div></section>
+
+<style>
+table{border-collapse:collapse;width:100%}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--panel)}tr.sel td{background:color-mix(in srgb,var(--blue) 9%,transparent)}
+.ob{height:10px;border-radius:5px;background:var(--blue);min-width:3px}
+.bad{color:var(--red);font-weight:600}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.hide{display:none}}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+ <h2>Comparação na sequência atual</h2>
+ <p class="lead" style="margin-bottom:8px">Operações conta quantas vezes um elemento foi somado. Clique numa linha para animar o algoritmo.</p>
+ <div class="scroll"><table><thead><tr><th>Algoritmo</th><th>Complexidade</th><th class="n" style="text-align:right">Operações</th><th class="hide" style="width:30%"></th><th>Resultado</th></tr></thead><tbody id="tb"></tbody></table></div>
+</div></section>
+
+<footer class="band" style="padding-top:0"><div class="wrap small">Artigo que acompanha esta página: <a href="https://publish.obsidian.md/chicoary/artefatos/outros/soma-maxima-de-um-trecho">Soma máxima de um trecho contíguo</a>, no jardim digital de Chicoary. Conversa de origem: <a href="https://claude.ai/share/91b11416-5895-489b-a315-0267b4a1e2eb">claude.ai/share</a>.</div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const fmt=v=>v===-Infinity?'−∞':(v<0?'−'+(-v):String(v));
+const R=r=>r?`[${r[0]+1}..${r[1]+1}]`:'—';
+const mk=o=>Object.assign({cur:null,cur2:null,best:null,worst:null,circ:null,scope:null,mark:null,pm:null,vars:[],msg:'',ops:0},o);
+const RS=rs=>rs.map(R).join(' + ');
+const done=(bb,best,ops)=>mk({best:bb,ops,vars:[['melhor soma',fmt(best)],['trecho',R(bb)]],msg:`Fim: soma máxima ${fmt(best)} no trecho ${R(bb)}.`});
+
+function cubic(x){const n=x.length,S=[];let best=-Infinity,bb=null,ops=0;
+ for(let i=0;i<n;i++)for(let j=i;j<n;j++){let s=0;
+  for(let k=i;k<=j;k++){s+=x[k];ops++;
+   S.push(mk({cur:[i,j],mark:k,best:bb,ops,vars:[['i',i+1],['j',j+1],['k',k+1],['soma',fmt(s)],['melhor',fmt(best)]],msg:`Trecho ${R([i,j])}: somando do zero, já em x[${k+1}].`}));}
+  if(s>best){best=s;bb=[i,j];S.push(mk({cur:[i,j],best:bb,ops,vars:[['i',i+1],['j',j+1],['soma',fmt(s)],['melhor',fmt(best)]],msg:`Nova melhor soma: ${fmt(s)} em ${R(bb)}.`}));}}
+ S.push(done(bb,best,ops));return{steps:S,res:{sum:best,r:bb},ops};}
+
+function quad(x){const n=x.length,S=[];let best=-Infinity,bb=null,ops=0;
+ for(let i=0;i<n;i++){let s=0;
+  for(let j=i;j<n;j++){s+=x[j];ops++;let m=`Início ${i+1}: acrescenta x[${j+1}] = ${fmt(x[j])} à soma acumulada, que vai a ${fmt(s)}.`;
+   if(s>best){best=s;bb=[i,j];m+=' Nova melhor.'}
+   S.push(mk({cur:[i,j],mark:j,best:bb,ops,vars:[['i',i+1],['j',j+1],['soma',fmt(s)],['melhor',fmt(best)]],msg:m}));}}
+ S.push(done(bb,best,ops));return{steps:S,res:{sum:best,r:bb},ops};}
+
+function dc(x){const S=[];let ops=0;
+ function rec(lo,hi,d){
+  S.push(mk({scope:[lo,hi],ops,vars:[['nível',d],['faixa',R([lo,hi])]],msg:`Dividir: resolver a faixa ${R([lo,hi])}.`}));
+  if(lo===hi){ops++;S.push(mk({scope:[lo,hi],best:[lo,lo],ops,vars:[['nível',d],['faixa',R([lo,hi])],['soma',fmt(x[lo])]],msg:`Caso base: um só elemento, soma ${fmt(x[lo])}.`}));return{sum:x[lo],r:[lo,lo]};}
+  const m=(lo+hi)>>1,L=rec(lo,m,d+1),Rr=rec(m+1,hi,d+1);
+  let s=0,ls=-Infinity,la=m;
+  for(let k=m;k>=lo;k--){s+=x[k];ops++;if(s>ls){ls=s;la=k}
+   S.push(mk({scope:[lo,hi],cur:[k,m],mark:k,ops,vars:[['nível',d],['meio',m+1],['soma esq.',fmt(s)],['melhor esq.',fmt(ls)]],msg:`Trecho que cruza o meio da faixa ${R([lo,hi])}: estendendo para a esquerda até x[${k+1}].`}));}
+  s=0;let rs=-Infinity,rb=m+1;
+  for(let k=m+1;k<=hi;k++){s+=x[k];ops++;if(s>rs){rs=s;rb=k}
+   S.push(mk({scope:[lo,hi],cur:[la,k],mark:k,ops,vars:[['nível',d],['meio',m+1],['melhor esq.',fmt(ls)],['soma dir.',fmt(s)],['melhor dir.',fmt(rs)]],msg:`Fixada a melhor parte esquerda (a partir de x[${la+1}]), estende para a direita até x[${k+1}].`}));}
+  const C={sum:ls+rs,r:[la,rb]};let W=L;if(Rr.sum>W.sum)W=Rr;if(C.sum>W.sum)W=C;
+  S.push(mk({scope:[lo,hi],best:W.r,ops,vars:[['nível',d],['esquerda',fmt(L.sum)],['direita',fmt(Rr.sum)],['cruzando',fmt(C.sum)]],msg:`Combinar ${R([lo,hi])}: esquerda ${fmt(L.sum)}, direita ${fmt(Rr.sum)}, cruzando ${fmt(C.sum)}. Vence ${fmt(W.sum)} em ${R(W.r)}.`}));
+  return W;}
+ const W=rec(0,x.length-1,0);S.push(done(W.r,W.sum,ops));return{steps:S,res:W,ops};}
+
+function kad(x){const S=[];let cur=x[0],cs=0,best=x[0],bb=[0,0],ops=1;
+ S.push(mk({cur:[0,0],best:bb,mark:0,ops,vars:[['i',1],['x',fmt(x[0])],['atual',fmt(cur)],['melhor',fmt(best)]],msg:`Começa no primeiro elemento: atual = melhor = ${fmt(x[0])}.`}));
+ for(let i=1;i<x.length;i++){const v=x[i];ops++;let m;
+  if(cur<0){m=`atual era ${fmt(cur)}, negativo: descarta e recomeça em x[${i+1}] = ${fmt(v)}.`;cur=v;cs=i}
+  else{m=`atual era ${fmt(cur)}, não negativo: estende com ${fmt(v)} e vai a ${fmt(cur+v)}.`;cur+=v}
+  if(cur>best){best=cur;bb=[cs,i];m+=` Nova melhor: ${fmt(best)}.`}
+  S.push(mk({cur:[cs,i],best:bb,mark:i,ops,vars:[['i',i+1],['x',fmt(v)],['atual',fmt(cur)],['início',cs+1],['melhor',fmt(best)]],msg:m}));}
+ S.push(done(bb,best,ops));return{steps:S,res:{sum:best,r:bb},ops};}
+
+function pre(x){const S=[];let P=0,mn=0,mi=0,best=-Infinity,bb=null,ops=0;
+ for(let j=1;j<=x.length;j++){P+=x[j-1];ops++;const c=P-mn;
+  let m=`P[${j}] = ${fmt(P)}. Candidato: P[${j}] − P[${mi}] (menor prefixo anterior) = ${fmt(c)}.`;
+  if(c>best){best=c;bb=[mi,j-1];m+=' Novo melhor.'}
+  const st=mk({cur:[mi,j-1],best:bb,mark:j-1,ops,vars:[['j',j],['P[j]',fmt(P)],['mín. até aqui',`P[${mi}] = ${fmt(mn)}`],['melhor',fmt(best)]],msg:m});
+  if(P<mn){mn=P;mi=j;st.msg+=` P[${j}] passa a ser o menor prefixo.`}
+  S.push(st);}
+ S.push(done(bb,best,ops));return{steps:S,res:{sum:best,r:bb},ops};}
+
+function dual(x){const S=[],n=x.length;let P=0,lo=0,li=0,hi=0,hI=0,best=x[0],bb=[0,0],worst=x[0],wb=[0,0],ops=0;
+ for(let j=1;j<=n;j++){P+=x[j-1];ops++;const c1=P-lo,c2=P-hi;
+  let m=`P[${j}] = ${fmt(P)}. Original: P[${j}] − P[${li}] = ${fmt(c1)}. Espelho: P[${j}] − P[${hI}] = ${fmt(c2)}.`;
+  if(c1>best){best=c1;bb=[li,j-1];m+=' Novo trecho máximo.'}
+  if(c2<worst){worst=c2;wb=[hI,j-1];m+=' Novo trecho mínimo.'}
+  const st=mk({cur:[li,j-1],cur2:[hI,j-1],best:bb,worst:wb,mark:j-1,ops,vars:[['j',j],['P[j]',fmt(P)],['mín. até aqui',`P[${li}] = ${fmt(lo)}`],['máx. até aqui',`P[${hI}] = ${fmt(hi)}`],['trecho máx.',fmt(best)],['trecho mín.',fmt(worst)]],msg:m});
+  if(P<lo){lo=P;li=j}if(P>hi){hi=P;hI=j}
+  S.push(st);}
+ const T=P,whole=wb[0]===0&&wb[1]===n-1;let circ=null,cs=-Infinity;
+ if(!whole){cs=T-worst;circ=[];if(wb[1]+1<=n-1)circ.push([wb[1]+1,n-1]);if(wb[0]>=1)circ.push([0,wb[0]-1]);}
+ const cw=!!circ&&cs>best;
+ let msg=`Fim. Trecho máximo ${fmt(best)} em ${R(bb)}; trecho mínimo ${fmt(worst)} em ${R(wb)}; total ${fmt(T)}. `;
+ msg+=whole?'O trecho mínimo é a sequência inteira, então não há complemento: a resposta circular é a linear.':`O complemento do mínimo, dando a volta (âmbar), soma total − mínimo = ${fmt(cs)}${cw?', mais que o linear: a resposta circular é esse trecho.':', que não supera o linear: a resposta circular é a linear.'}`;
+ S.push(mk({best:bb,worst:wb,circ,ops,vars:[['trecho máx.',fmt(best)],['trecho mín.',fmt(worst)],['total',fmt(T)],['circular',fmt(cw?cs:best)]],msg}));
+ return{steps:S,res:{sum:best,r:bb},ops,ex:{worst,wb,circ:cw?cs:best,cr:cw?circ:[bb]}};}
+
+function nai(x,truth){const S=[];let P=0,mx=0,xi=0,mn=0,ni=0,ops=0;
+ for(let j=1;j<=x.length;j++){P+=x[j-1];ops++;let m=`P[${j}] = ${fmt(P)}.`;
+  if(P>mx){mx=P;xi=j;m+=' Novo máximo global.'}
+  if(P<mn){mn=P;ni=j;m+=' Novo mínimo global.'}
+  S.push(mk({mark:j-1,ops,pm:{max:xi,min:ni},vars:[['j',j],['P[j]',fmt(P)],['máx',`P[${xi}] = ${fmt(mx)}`],['mín',`P[${ni}] = ${fmt(mn)}`]],msg:m}));}
+ const d=mx-mn;let res=null,msg;
+ if(ni<xi){res={sum:d,r:[ni,xi-1]};msg=`O mínimo P[${ni}] vem antes do máximo P[${xi}]: a diferença ${fmt(d)} é o trecho ${R(res.r)}, e aqui coincide com a resposta correta.`}
+ else msg=`O mínimo P[${ni}] não vem antes do máximo P[${xi}]: a diferença ${fmt(d)} não corresponde a nenhum trecho. A resposta correta é ${fmt(truth)}.`;
+ S.push(mk({best:res?res.r:null,ops,pm:{max:xi,min:ni},vars:[['máx − mín',fmt(d)],['correta',fmt(truth)]],msg}));
+ return{steps:S,res,ops};}
+
+const ALG=[
+ {id:'cub',name:'Força bruta',cx:'O(n³)',gen:cubic,d:['Testa todo par (início, fim) e, para cada um, soma o trecho desde o começo. Três laços aninhados: é a solução óbvia, por onde Grenander começou em 1977.','Repare quantas vezes os mesmos elementos são somados de novo: é esse desperdício que as versões seguintes eliminam.']},
+ {id:'quad',name:'Acumulando',cx:'O(n²)',gen:quad,d:['Para cada início, o fim avança e a soma é acumulada em vez de recomeçada. Um laço a menos.','É a mesma ideia das somas prefixas: a soma de i a j sai da soma de i a j−1 com uma única adição.']},
+ {id:'dc',name:'Divisão e conquista',cx:'O(n log n)',gen:dc,d:['Michael Shamos (1977): divide a faixa ao meio. O melhor trecho está inteiro à esquerda, inteiro à direita ou cruza o meio.','O caso que cruza se resolve em tempo linear: a partir do meio, estende-se para a esquerda guardando a melhor soma, depois para a direita. A faixa âmbar mostra o subproblema em curso.']},
+ {id:'kad',name:'Kadane',cx:'O(n)',gen:kad,d:['Joseph Kadane: atual é a melhor soma de um trecho que termina na posição corrente. Se atual está negativo, ele só atrapalharia o que vem depois, então recomeça no próximo elemento.','melhor guarda o maior valor que atual já atingiu. Uma única passada, memória constante.']},
+ {id:'pre',name:'Prefixo e mínimo corrente',cx:'O(n)',gen:pre,d:['A soma do trecho de i+1 a j é P[j] − P[i]. Em cada j, subtrai-se o menor prefixo visto até ali, e o maior desses valores é a resposta.','O azul do gráfico de prefixos mostra exatamente essa diferença. É o Kadane escrito de outro jeito: quando surge um novo prefixo mínimo, o Kadane recomeça.']},
+ {id:'nai',name:'Máx − mín global',cx:'O(n), incorreto',d:['A primeira versão da sua proposta: guarda o máximo e o mínimo globais dos prefixos e subtrai.','Dá a resposta certa quando o mínimo vem antes do máximo. Quando vem depois, a diferença não corresponde a trecho nenhum. O botão “Sequência em que máx − mín falha” sorteia um caso assim; experimente também 5, −10, 3.']},
+ {id:'dual',name:'Passada dupla',cx:'O(n), com espelho',gen:dual,d:['O mínimo corrente e o seu espelho na mesma passada. Em cada j, P[j] menos o menor prefixo anterior é o candidato a trecho máximo (faixa azul); P[j] menos o maior prefixo anterior é o candidato a trecho mínimo (contorno tracejado vermelho).','Colchete verde: trecho máximo até agora. Colchete vermelho: trecho mínimo. No fim, o total menos o mínimo é o complemento que dá a volta (faixas âmbar), e a resposta da versão circular é o maior entre ele e o máximo linear. Se o mínimo for a sequência inteira, o complemento é vazio e vale o linear.']}];
+
+let X=[],P=[],RES={},A='kad',idx=0,timer=null;
+const steps=()=>RES[A].steps,cur=()=>steps()[idx];
+
+function drawBars(){const s=$('#bars'),W=s.clientWidth,H=s.clientHeight;if(!W||!X.length)return;
+ const st=cur(),n=X.length,pad=16,bw=(W-2*pad)/n,top=A==='dual'?60:34,bot=46;
+ const hi=Math.max(0,...X),lo=Math.min(0,...X),span=(hi-lo)||1,h=H-top-bot;
+ const y=v=>top+(hi-v)/span*h,y0=y(0),xs=i=>pad+i*bw;
+ const band=(r,c,k=0)=>r?`<rect class="${c}" x="${xs(r[0])+1+k}" y="${4+k}" width="${(r[1]-r[0]+1)*bw-2-2*k}" height="${H-30-2*k}" rx="6"/>`:'';
+ let g=band(st.scope,'sc')+(st.circ||[]).map(r=>band(r,'sc')).join('')+band(st.cur,'cu')+band(st.cur2,'c2',4);
+ X.forEach((v,i)=>{const inC=st.cur&&i>=st.cur[0]&&i<=st.cur[1],inB=!st.cur&&st.best&&i>=st.best[0]&&i<=st.best[1];
+  const yy=Math.min(y(v),y0),hh=Math.max(1.5,Math.abs(y(v)-y0));
+  g+=`<rect x="${xs(i)+bw*.15}" y="${yy}" width="${bw*.7}" height="${hh}" rx="2" class="b ${v<0?'neg':'pos'}${inC?' on':''}${inB?' win':''}"/>`;
+  if(bw>=24)g+=`<text x="${xs(i)+bw/2}" y="${v<0?y(v)+16:y(v)-6}">${fmt(v)}</text>`;
+  if(bw>=16||i%2===0)g+=`<text x="${xs(i)+bw/2}" y="${H-6}">${i+1}</text>`;});
+ g+=`<line x1="${pad}" x2="${W-pad}" y1="${y0}" y2="${y0}" class="ax"/>`;
+ const brk=(r,y1,c,lc)=>{const a=xs(r[0])+3,b=xs(r[1]+1)-3,sum=P[r[1]+1]-P[r[0]];
+  return`<path d="M${a} ${y1+8}V${y1}H${b}V${y1+8}" class="${c}"/><text class="${lc}" x="${Math.min(Math.max((a+b)/2,40),W-40)}" y="${y1-3}">${fmt(sum)}</text>`};
+ if(st.best)g+=brk(st.best,14,'br','bl');
+ if(st.worst)g+=brk(st.worst,40,'br wr','bl wl');
+ if(st.mark!=null)g+=`<path d="M${xs(st.mark)+bw/2} ${H-30}l-7 9h14z" class="mk"/>`;
+ s.innerHTML=g;}
+
+function drawPre(){const s=$('#pre'),W=s.clientWidth,H=s.clientHeight;if(!W||!X.length)return;
+ const st=cur(),n=X.length,pad=16,bw=(W-2*pad)/n,top=24,bot=24;
+ const hi=Math.max(...P),lo=Math.min(...P),span=(hi-lo)||1,y=v=>top+(hi-v)/span*(H-top-bot),xs=j=>pad+j*bw;
+ let g=`<line x1="${pad}" x2="${W-pad}" y1="${y(0)}" y2="${y(0)}" class="ax"/><polyline class="pl" points="${P.map((v,j)=>xs(j)+','+y(v)).join(' ')}"/>`;
+ P.forEach((v,j)=>g+=`<circle cx="${xs(j)}" cy="${y(v)}" r="3" class="pd"/>`);
+ if(st.cur){const a=st.cur[0],b=st.cur[1]+1;g+=`<path d="M${xs(a)} ${y(P[a])}H${xs(b)}V${y(P[b])}" class="df"/>`;
+  [a,b].forEach(j=>g+=`<circle cx="${xs(j)}" cy="${y(P[j])}" r="5.5" class="mu"/>`);
+  if(bw>=12)g+=`<text x="${Math.min(xs(b)+28,W-24)}" y="${(y(P[a])+y(P[b]))/2+4}" style="fill:var(--blue);font-weight:800">${fmt(P[b]-P[a])}</text>`;}
+ if(st.cur2){const a=st.cur2[0],b=st.cur2[1]+1;g+=`<path d="M${xs(a)} ${y(P[a])}H${xs(b)}V${y(P[b])}" class="df df2"/><circle cx="${xs(a)}" cy="${y(P[a])}" r="5" class="mr"/>`;}
+ if(st.best)[st.best[0],st.best[1]+1].forEach(j=>g+=`<circle cx="${xs(j)}" cy="${y(P[j])}" r="9" class="mg"/>`);
+ if(st.worst)[st.worst[0],st.worst[1]+1].forEach(j=>g+=`<circle cx="${xs(j)}" cy="${y(P[j])}" r="12" class="mg mw"/>`);
+ if(st.pm){g+=`<circle cx="${xs(st.pm.min)}" cy="${y(P[st.pm.min])}" r="6" class="ma"/><text x="${xs(st.pm.min)}" y="${y(P[st.pm.min])+20}">mín</text>`;
+  g+=`<circle cx="${xs(st.pm.max)}" cy="${y(P[st.pm.max])}" r="6" class="ma"/><text x="${xs(st.pm.max)}" y="${y(P[st.pm.max])-12}">máx</text>`;}
+ s.innerHTML=g;}
+
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function render(){const st=cur(),N=steps().length;
+ drawBars();drawPre();
+ $('#msg').textContent=st.msg;
+ $('#vars').innerHTML=st.vars.map(([k,v])=>`<div class="var"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
+ $('#scrub').value=idx;$('#cnt').textContent=`Passo ${idx+1} de ${N} · ${st.ops} operações`;}
+
+function go(i){idx=Math.max(0,Math.min(steps().length-1,i));render();if(idx===steps().length-1)pause();}
+const delay=()=>Math.round(1400/1.6**($('#spd').value-1));
+function play(){if(idx>=steps().length-1)idx=0;clearInterval(timer);timer=setInterval(()=>go(idx+1),delay());$('#bg').textContent='Pausar';}
+function pause(){clearInterval(timer);timer=null;$('#bg').textContent='Tocar';}
+
+function select(id){A=id;pause();idx=0;
+ document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.id===id));
+ document.querySelectorAll('#tb tr').forEach(t=>t.classList.toggle('sel',t.dataset.id===id));
+ const a=ALG.find(a=>a.id===id);$('#desc').innerHTML=`<h2>${a.name} <span class="small">${a.cx}</span></h2>`+a.d.map(p=>`<p>${p}</p>`).join('');
+ $('#scrub').max=steps().length-1;render();}
+
+$('#tabs').innerHTML=ALG.map(a=>`<button class="tab" role="tab" data-id="${a.id}" aria-selected="false"><b>${a.name}</b><span>${a.cx}</span></button>`).join('');
+$('#tabs').addEventListener('click',e=>{const t=e.target.closest('.tab');if(t)select(t.dataset.id)});
+
+function table(){const mx=Math.max(...ALG.map(a=>RES[a.id].ops));
+ $('#tb').innerHTML=ALG.map(a=>{const r=RES[a.id];let res=r.res?`${fmt(r.res.sum)} em ${R(r.res.r)}`:'<span class="bad">não é um trecho</span>';
+  if(r.ex)res=`máx. ${res}<br><span class="small">mín. ${fmt(r.ex.worst)} em ${R(r.ex.wb)} · circular ${fmt(r.ex.circ)} em ${RS(r.ex.cr)}</span>`;
+  return`<tr data-id="${a.id}"><td><b>${a.name}</b></td><td>${a.cx}</td><td class="n">${r.ops}</td><td class="hide"><div class="ob" style="width:${r.ops/mx*100}%"></div></td><td>${res}</td></tr>`}).join('');}
+$('#tb').addEventListener('click',e=>{const t=e.target.closest('tr');if(t){select(t.dataset.id);window.scrollTo({top:0,behavior:'smooth'})}});
+
+function load(x){X=x;P=[0];x.forEach(v=>P.push(P[P.length-1]+v));
+ const k=kad(x);RES={};ALG.forEach(a=>RES[a.id]=a.id==='nai'?nai(x,k.res.sum):a.id==='kad'?k:a.gen(x));
+ table();select(A);}
+
+function parse(t){const p=t.replace(/[−–]/g,'-').split(/[\s,;]+/).filter(Boolean);
+ if(!p.length)return'Digite pelo menos um número.';if(p.length>40)return'Use no máximo 40 números.';
+ const x=p.map(Number);if(x.some(v=>!Number.isInteger(v)))return'Só números inteiros, por favor.';return x;}
+function useText(){const r=parse($('#seq').value);if(typeof r==='string'){$('#err').textContent=r;return}
+ $('#err').textContent='';try{localStorage.setItem('somaMaxSeq',$('#seq').value)}catch(e){}load(r);}
+function random(){let n=Math.max(2,Math.min(40,parseInt($('#nlen').value)||12));$('#nlen').value=n;
+ const x=Array.from({length:n},()=>Math.round(Math.random()*40-20));$('#seq').value=x.join(', ');useText();}
+
+function failing(){let n=Math.max(2,Math.min(40,parseInt($('#nlen').value)||12));$('#nlen').value=n;let x=null;
+ for(let t=0;t<5000&&!x;t++){const c=Array.from({length:n},()=>Math.round(Math.random()*40-20));
+  if(Math.max(...c)<=0)continue;let p=0,mx=0,xi=0,mn=0,ni=0;c.forEach((v,j)=>{p+=v;if(p>mx){mx=p;xi=j+1}if(p<mn){mn=p;ni=j+1}});
+  if(xi>0&&ni>xi)x=c;}
+ if(!x)x=[5,-10,3];$('#seq').value=x.join(', ');A='nai';useText();}
+$('#fail').onclick=failing;
+$('#use').onclick=useText;$('#seq').addEventListener('keydown',e=>{if(e.key==='Enter')useText()});$('#rnd').onclick=random;
+$('#b0').onclick=()=>{pause();go(0)};$('#be').onclick=()=>{pause();go(steps().length-1)};
+$('#bp').onclick=()=>{pause();go(idx-1)};$('#bn').onclick=()=>{pause();go(idx+1)};
+$('#bg').onclick=()=>timer?pause():play();
+$('#scrub').oninput=e=>{pause();go(+e.target.value)};$('#spd').oninput=()=>{if(timer)play()};
+document.addEventListener('keydown',e=>{if(e.target.matches('input'))return;
+ if(e.key==='ArrowRight'){pause();go(idx+1);e.preventDefault()}else if(e.key==='ArrowLeft'){pause();go(idx-1);e.preventDefault()}
+ else if(e.key===' '&&!e.target.matches('button')){timer?pause():play();e.preventDefault()}});
+
+const ro=new ResizeObserver(()=>{if(X.length){drawBars();drawPre()}});ro.observe($('#fb'));ro.observe($('#fp'));
+let saved=null;try{saved=localStorage.getItem('somaMaxSeq')}catch(e){}
+$('#seq').value=saved||'31, -41, 59, 26, -53, 58, 97, -93, -23, 84';useText();
+}
+</script>
+</body></html>
