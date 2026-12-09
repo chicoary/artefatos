@@ -231,6 +231,7 @@
   }
   .calc p{ margin:5px 0; }
   .calc .hint{ color:var(--muted); }
+  .note{ text-align:center; color:var(--muted); font-size:0.8rem; margin:2px 0 0; display:none; }
 
   details{
     margin-top:26px;
@@ -285,8 +286,10 @@
       <button data-level="perfect">Perfeito</button>
     </div>
   </div>
+  <p class="note" id="perfectNote">No nível Perfeito, a posição inicial sempre favorece as claras (você): um erro seu basta para o computador virar o jogo.</p>
 
   <div class="controls">
+    <button class="new-game toggle" id="randBtn" aria-pressed="false" title="Sorteia, em cada linha, o número de casas vazias e a posição das peças, em vez de começar com as peças nas pontas">Início aleatório</button>
     <button class="new-game toggle on" id="gapsBtn" aria-pressed="true" title="Mostra ou esconde, em cada linha, o tracejado e o número de casas vazias entre as peças">Casas vazias</button>
     <button class="new-game toggle" id="helpBtn" aria-pressed="false" title="Mostra, ao lado de cada linha, as casas vazias e sua decomposição em potências de 2, e a soma XOR">Ajuda de cálculo</button>
   </div>
@@ -303,6 +306,8 @@
     <p>Quando as duas peças de uma linha ficam lado a lado, aquela linha trava e não pode mais ser jogada.</p>
     <p>Vence quem fizer o último lance possível — ou seja, perde quem não tiver mais nenhum movimento quando chegar a sua vez.</p>
     <p>O número junto à linha pontilhada mostra quantas casas vazias restam ali — essa é a "pilha" de Nim daquela linha. O botão "Casas vazias" liga e desliga o tracejado e esse número, e quem desliga joga contando as casas de cabeça.</p>
+    <p>Com <b>início aleatório</b> ligado, cada linha começa com um número sorteado de casas vazias e com as peças em lugares sorteados. A posição inicial deixa de decidir a partida: ela pode favorecer quem começa ou quem joga em segundo, e a ajuda de cálculo mostra qual dos dois casos saiu. "Novo jogo" sorteia de novo.</p>
+    <p>Contra o computador no nível <b>Perfeito</b>, o jogo nunca começa numa posição perdida para você. No início clássico, uma linha sorteada começa com menos casas livres, o que desequilibra a soma XOR; no início aleatório, só são aceitas posições em que você, que começa, ainda pode ganhar. Nos outros níveis nada é alterado.</p>
     <p>A <b>ajuda de cálculo</b> (opcional) põe ao lado de cada linha o número de casas e a sua decomposição em potências de 2 (8, 4, 2, 1). Na base do tabuleiro, as colunas com total ímpar formam a soma XOR. Toque no número de uma linha para ver a soma XOR sem ela e quantas casas essa linha precisaria ter para zerar a soma.</p>
   </details>
 
@@ -326,20 +331,56 @@
   const newGameBtn = document.getElementById('newGame');
   const helpBtn = document.getElementById('helpBtn');
   const gapsBtn = document.getElementById('gapsBtn');
+  const randBtn = document.getElementById('randBtn');
+  const perfectNote = document.getElementById('perfectNote');
   const calcEl = document.getElementById('calc');
 
   let state = null;
   let mode = 'pvp'; // 'pvp' or 'pvc' (computador joga sempre com as escuras)
   let level = 'random'; // 'random' | 'easy' | 'medium' | 'perfect'
+  let randomStart = false; // posição inicial sorteada (em vez das peças nas pontas)
   let showGaps = true;   // número de casas sobre a linha pontilhada
   let helpOn = false;    // ajuda de cálculo (casas, potências de 2, soma XOR)
   let excluded = null;   // linha deixada de fora da soma XOR (índice) ou null
 
-  function initGame(n){
+  function buildRows(n){
     const rows = [];
-    for(let i=0;i<n;i++){ rows.push({light:0, dark:n-1}); }
-    state = { n, rows, turn:'light', selected:null, winner:null, randomMoveUsed:false };
+    for(let i=0;i<n;i++){
+      if(randomStart){
+        // pilha de 1 a n-2 casas vazias, com a posição das peças sorteada na linha
+        const g = 1 + Math.floor(Math.random() * (n-2));
+        const a = Math.floor(Math.random() * (n-g-1));
+        rows.push({light:a, dark:a+g+1});
+      } else {
+        rows.push({light:0, dark:n-1});
+      }
+    }
+    return rows;
+  }
+
+  function initGame(n){
+    // contra o computador no nível Perfeito, quem começa (as claras, o humano) nunca parte de uma
+    // posição perdida: a soma XOR inicial tem de ser diferente de zero
+    const mustBeWinnable = mode==='pvc' && level==='perfect';
+    const xorRows = (rs) => rs.reduce((x,r) => x ^ (r.dark - r.light - 1), 0);
+    let rows, tries = 0;
+    do {
+      rows = buildRows(n);
+      tries++;
+    } while(randomStart && mustBeWinnable && tries < 1000 && xorRows(rows) === 0);
+    if(!randomStart && mustBeWinnable){
+      // início clássico: as linhas são iguais e a soma é zero; uma linha sorteada perde casas livres
+      // (a peça escura recua da ponta), o que desequilibra a soma
+      const i = Math.floor(Math.random() * n);
+      const g = 1 + Math.floor(Math.random() * (n-3)); // 1 a n-3, nunca o n-2 original
+      rows[i] = { light:0, dark:g+1 };
+    }
+    state = { n, rows, turn:'light', selected:null, winner:null, randomMoveUsed:false, moves:0 };
     excluded = null;
+  }
+
+  function updateNote(){
+    perfectNote.style.display = (mode==='pvc' && level==='perfect') ? 'block' : 'none';
   }
 
   // ---- ajuda de cálculo ----
@@ -373,6 +414,7 @@
   function applyMove(rIdx, color, col){
     const row = state.rows[rIdx];
     row[color] = col;
+    state.moves++;
     state.selected = null;
     if(allLocked()){
       state.winner = color;
@@ -678,6 +720,7 @@
     mode = btn.dataset.mode;
     difficultyRow.style.display = mode==='pvc' ? 'flex' : 'none';
     initGame(state.n);
+    updateNote();
     render();
   });
 
@@ -687,6 +730,20 @@
     [...difficultyGroup.children].forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     level = btn.dataset.level;
+    updateNote();
+    // se o jogo ainda não começou, a posição inicial passa a respeitar o nível escolhido
+    if(mode==='pvc' && level==='perfect' && state.moves===0){
+      initGame(state.n);
+      render();
+    }
+  });
+
+  randBtn.addEventListener('click', () => {
+    randomStart = !randomStart;
+    randBtn.classList.toggle('on', randomStart);
+    randBtn.setAttribute('aria-pressed', String(randomStart));
+    initGame(state.n);
+    render();
   });
 
   gapsBtn.addEventListener('click', () => {
