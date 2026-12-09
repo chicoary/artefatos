@@ -141,6 +141,7 @@
     transition:left .15s ease, width .15s ease, opacity .15s ease;
   }
   .track.locked{ border-top-color: transparent; }
+  .track, .gap-label, .lock-glyph{ z-index:2; }
   .gap-label{
     position:absolute;
     top:50%;
@@ -197,6 +198,40 @@
   }
   .cell.clickable{ cursor:pointer; }
 
+  .toggle.on{ background:var(--gold-dim); border-color:var(--gold-dim); }
+  .board{ overflow-x:auto; }
+  .help{
+    display:flex;
+    align-items:center;
+    flex-shrink:0;
+    padding-left:10px;
+    font-size:0.68rem;
+    color:var(--muted);
+    font-variant-numeric:tabular-nums;
+  }
+  .help span{ display:inline-block; text-align:center; line-height:1.5; }
+  .help .num{ color:var(--text); font-weight:600; cursor:pointer; border-radius:4px; }
+  .help .num:hover{ background:var(--panel-edge); }
+  .help .num.ex{ background:var(--gold-dim); text-decoration:line-through; }
+  .help .bit.on{ color:var(--gold); font-weight:700; }
+  .help .bit.odd{ background:var(--gold-dim); color:var(--text); font-weight:700; border-radius:4px; }
+  .help.dim{ opacity:0.4; }
+  .help-line{ display:flex; align-items:center; font-size:0.62rem; color:var(--muted); }
+  .help-line .lbl{ text-align:right; padding-right:6px; font-size:0.66rem; }
+  .row.excluded{ outline:1px dashed var(--gold-dim); outline-offset:1px; }
+  .calc{
+    display:none;
+    margin-top:14px;
+    padding:10px 14px;
+    background:var(--panel);
+    border:1px solid var(--panel-edge);
+    border-radius:10px;
+    font-size:0.86rem;
+    line-height:1.55;
+  }
+  .calc p{ margin:5px 0; }
+  .calc .hint{ color:var(--muted); }
+
   details{
     margin-top:26px;
     color:var(--muted);
@@ -251,16 +286,24 @@
     </div>
   </div>
 
+  <div class="controls">
+    <button class="new-game toggle on" id="gapsBtn" aria-pressed="true" title="Mostra ou esconde, em cada linha, o tracejado e o número de casas vazias entre as peças">Casas vazias</button>
+    <button class="new-game toggle" id="helpBtn" aria-pressed="false" title="Mostra, ao lado de cada linha, as casas vazias e sua decomposição em potências de 2, e a soma XOR">Ajuda de cálculo</button>
+  </div>
+
   <div class="status" id="status"></div>
 
   <div class="board" id="board"></div>
+
+  <div class="calc" id="calc" aria-live="polite"></div>
 
   <details>
     <summary>Como jogar</summary>
     <p>Cada linha tem uma peça clara e uma peça escura. Na sua vez, mova uma peça da sua cor, para a esquerda ou para a direita, quantas casas quiser dentro da mesma linha — sem pular a peça adversária.</p>
     <p>Quando as duas peças de uma linha ficam lado a lado, aquela linha trava e não pode mais ser jogada.</p>
     <p>Vence quem fizer o último lance possível — ou seja, perde quem não tiver mais nenhum movimento quando chegar a sua vez.</p>
-    <p>O número junto à linha pontilhada mostra quantas casas vazias restam ali — essa é a "pilha" de Nim daquela linha.</p>
+    <p>O número junto à linha pontilhada mostra quantas casas vazias restam ali — essa é a "pilha" de Nim daquela linha. O botão "Casas vazias" liga e desliga o tracejado e esse número, e quem desliga joga contando as casas de cabeça.</p>
+    <p>A <b>ajuda de cálculo</b> (opcional) põe ao lado de cada linha o número de casas e a sua decomposição em potências de 2 (8, 4, 2, 1). Na base do tabuleiro, as colunas com total ímpar formam a soma XOR. Toque no número de uma linha para ver a soma XOR sem ela e quantas casas essa linha precisaria ter para zerar a soma.</p>
   </details>
 
   <footer>
@@ -281,15 +324,42 @@
   const difficultyRow = document.getElementById('difficultyRow');
   const difficultyGroup = document.getElementById('difficultyGroup');
   const newGameBtn = document.getElementById('newGame');
+  const helpBtn = document.getElementById('helpBtn');
+  const gapsBtn = document.getElementById('gapsBtn');
+  const calcEl = document.getElementById('calc');
 
   let state = null;
   let mode = 'pvp'; // 'pvp' or 'pvc' (computador joga sempre com as escuras)
   let level = 'random'; // 'random' | 'easy' | 'medium' | 'perfect'
+  let showGaps = true;   // número de casas sobre a linha pontilhada
+  let helpOn = false;    // ajuda de cálculo (casas, potências de 2, soma XOR)
+  let excluded = null;   // linha deixada de fora da soma XOR (índice) ou null
 
   function initGame(n){
     const rows = [];
     for(let i=0;i<n;i++){ rows.push({light:0, dark:n-1}); }
     state = { n, rows, turn:'light', selected:null, winner:null, randomMoveUsed:false };
+    excluded = null;
+  }
+
+  // ---- ajuda de cálculo ----
+  function gapOf(row){ return isLocked(row) ? 0 : row.dark - row.light - 1; }
+  // potências de 2 necessárias para as pilhas deste tamanho de tabuleiro (maior pilha: n-2)
+  function bitsFor(n){
+    const bits = []; let p = 1;
+    while(p*2 <= n-2) p *= 2;
+    for(; p >= 1; p = Math.floor(p/2)) bits.push(p);
+    return bits;
+  }
+  function xorOf(gaps, skip){
+    let x = 0;
+    gaps.forEach((g,i) => { if(i!==skip) x ^= g; });
+    return x;
+  }
+  function fmt(v, bits){
+    const parts = bits.filter(b => v & b);
+    if(parts.length <= 1) return String(v);
+    return v + ' = ' + parts.join(' + ');
   }
 
   function isLocked(row){ return row.dark - row.light <= 1; }
@@ -415,11 +485,41 @@
     const n = state.n;
     // largura disponível: o contêiner menos o preenchimento do tabuleiro (2×18px) e a borda
     const avail = (boardEl.parentElement.clientWidth || 560) - 40;
-    const cellSize = Math.max(16, Math.min(56, Math.floor(avail / n)));
+    const bits = bitsFor(n);
+    const bitW = avail < 300 ? 15 : 18;
+    const numW = 30;
+    const helpW = helpOn ? (10 + numW + bits.length*bitW) : 0;
+    const cellSize = Math.max(16, Math.min(56, Math.floor((avail - helpW) / n)));
+    const gaps = state.rows.map(gapOf);
+    const mk = (txt, cls, w) => {
+      const sp = document.createElement('span');
+      sp.className = cls; sp.style.width = w + 'px'; sp.textContent = txt;
+      return sp;
+    };
+    const helpBox = (extra) => {
+      const h = document.createElement('div');
+      h.className = 'help' + (extra ? ' ' + extra : '');
+      h.style.width = helpW + 'px';
+      return h;
+    };
     boardEl.innerHTML = '';
     boardEl.style.display = 'flex';
     boardEl.style.flexDirection = 'column';
     boardEl.style.gap = '2px';
+
+    if(helpOn){
+      const head = document.createElement('div');
+      head.className = 'help-line';
+      head.style.height = '16px';
+      const sp = document.createElement('div');
+      sp.style.width = (n*cellSize) + 'px';
+      head.appendChild(sp);
+      const h = helpBox('');
+      h.appendChild(mk('casas', '', numW));
+      bits.forEach(b => h.appendChild(mk(b, '', bitW)));
+      head.appendChild(h);
+      boardEl.appendChild(head);
+    }
 
     state.rows.forEach((row, rIdx) => {
       const rowEl = document.createElement('div');
@@ -430,17 +530,19 @@
       const gap = row.dark - row.light - 1;
 
       if(!locked && gap > 0){
-        const track = document.createElement('div');
-        track.className = 'track';
-        track.style.left = ((row.light+1) * cellSize) + 'px';
-        track.style.width = (gap * cellSize) + 'px';
-        rowEl.appendChild(track);
+        if(showGaps){
+          const track = document.createElement('div');
+          track.className = 'track';
+          track.style.left = ((row.light+1) * cellSize) + 'px';
+          track.style.width = (gap * cellSize) + 'px';
+          rowEl.appendChild(track);
 
-        const label = document.createElement('div');
-        label.className = 'gap-label';
-        label.style.left = ((row.light+1)*cellSize + (gap*cellSize)/2) + 'px';
-        label.textContent = gap;
-        rowEl.appendChild(label);
+          const label = document.createElement('div');
+          label.className = 'gap-label';
+          label.style.left = ((row.light+1)*cellSize + (gap*cellSize)/2) + 'px';
+          label.textContent = gap;
+          rowEl.appendChild(label);
+        }
       } else if(locked){
         const lock = document.createElement('div');
         lock.className = 'lock-glyph';
@@ -478,10 +580,71 @@
         rowEl.appendChild(cellEl);
       }
 
+      if(helpOn){
+        const g = gaps[rIdx];
+        const h = helpBox(locked && excluded!==rIdx ? 'dim' : '');
+        const num = mk(g, 'num' + (excluded===rIdx ? ' ex' : ''), numW);
+        num.setAttribute('role','button');
+        num.setAttribute('tabindex','0');
+        num.title = excluded===rIdx ? 'Voltar a incluir esta linha na soma' : 'Calcular a soma XOR sem esta linha';
+        const toggleEx = () => { excluded = (excluded===rIdx ? null : rIdx); render(); };
+        num.addEventListener('click', toggleEx);
+        num.addEventListener('keydown', (e) => { if(e.key==='Enter' || e.key===' '){ e.preventDefault(); toggleEx(); } });
+        h.appendChild(num);
+        bits.forEach(b => h.appendChild(mk((g & b) ? b : '·', 'bit' + ((g & b) ? ' on' : ''), bitW)));
+        rowEl.appendChild(h);
+        if(excluded===rIdx) rowEl.classList.add('excluded');
+      }
+
       boardEl.appendChild(rowEl);
     });
 
+    if(helpOn){
+      const foot = document.createElement('div');
+      foot.className = 'help-line';
+      foot.style.height = '22px';
+      const lbl = document.createElement('div');
+      lbl.className = 'lbl';
+      lbl.style.width = (n*cellSize) + 'px';
+      lbl.textContent = excluded===null ? 'soma XOR (colunas ímpares)' : 'soma XOR sem a linha ' + (excluded+1);
+      foot.appendChild(lbl);
+      const h = helpBox('');
+      h.appendChild(mk(xorOf(gaps, excluded), 'num', numW));
+      bits.forEach(b => {
+        const cnt = gaps.filter((g,i) => i!==excluded && (g & b)).length;
+        h.appendChild(mk(cnt, 'bit' + (cnt % 2 ? ' odd' : ''), bitW));
+      });
+      foot.appendChild(h);
+      boardEl.appendChild(foot);
+    }
+
+    renderCalc(gaps, bits);
     renderStatus();
+  }
+
+  function renderCalc(gaps, bits){
+    if(!helpOn){ calcEl.style.display = 'none'; return; }
+    calcEl.style.display = 'block';
+    const total = xorOf(gaps, null);
+    let html = `<p><b>Soma XOR de todas as linhas:</b> ${fmt(total, bits)}. ` +
+      (total===0
+        ? 'Soma zero: quem vai jogar está numa posição perdida contra quem não erra.'
+        : 'Soma diferente de zero: quem vai jogar tem um lance que a zera.') + '</p>';
+    if(excluded===null){
+      html += '<p class="hint">Toque no número de uma linha (coluna "casas") para calcular a soma sem ela.</p>';
+    } else {
+      const g = gaps[excluded], others = xorOf(gaps, excluded), k = excluded+1;
+      html += `<p><b>Sem a linha ${k}:</b> soma XOR das outras = ${fmt(others, bits)}. `;
+      if(others === g){
+        html += `A linha ${k} já tem ${g} casa(s), então a soma total já é zero.`;
+      } else if(others < g){
+        html += `Para a soma total ficar zero, a linha ${k} precisaria ter ${others} casa(s); hoje tem ${g}. É preciso avançar ${g-others} casa(s) nela.`;
+      } else {
+        html += `Para zerar a soma, a linha ${k} precisaria ter ${others} casas, mais do que as ${g} de hoje: nenhum avanço nela zera a soma.`;
+      }
+      html += '</p>';
+    }
+    calcEl.innerHTML = html;
   }
 
   function renderStatus(){
@@ -524,6 +687,20 @@
     [...difficultyGroup.children].forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     level = btn.dataset.level;
+  });
+
+  gapsBtn.addEventListener('click', () => {
+    showGaps = !showGaps;
+    gapsBtn.classList.toggle('on', showGaps);
+    gapsBtn.setAttribute('aria-pressed', String(showGaps));
+    render();
+  });
+
+  helpBtn.addEventListener('click', () => {
+    helpOn = !helpOn;
+    helpBtn.classList.toggle('on', helpOn);
+    helpBtn.setAttribute('aria-pressed', String(helpOn));
+    render();
   });
 
   newGameBtn.addEventListener('click', () => {
